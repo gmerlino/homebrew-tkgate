@@ -1,0 +1,1226 @@
+diff --git a/acinclude.m4 b/acinclude.m4
+index 7852368..9dcb1e5 100644
+--- a/acinclude.m4
++++ b/acinclude.m4
+@@ -103,28 +103,8 @@ fi
+ #
+ #--------------------------------------------------------------------
+ AC_DEFUN([TKG_CHECK_ICONV_H],[
+-  AC_MSG_CHECKING([for iconv.h])
+-  for p in $TKGATE_INCDIRS; do
+-    if test -f $p/iconv.h; then
+-      iconv_h_dir=$p
+-    fi
+-  done
+-  for p in $TKGATE_LIBDIRS; do
+-    if test -f $p/libiconv.a; then
+-      iconv_lib_dir=$p
+-    fi
+-  done
+-  if test "X$iconv_h_dir" = "X"; then
+-    AC_MSG_RESULT([not found])
+-  else
+-    AC_MSG_RESULT([found in $iconv_h_dir])
+-    AC_DEFINE(HAVE_ICONV_H, 1, [Does the iconv.h header exist on this machine?])
+-    ICONV_IPATH="-I$iconv_h_dir"
+-    if test "X$iconv_lib_dir" != "X"; then
+-      ICONV_LPATH="-L$iconv_lib_dir"
+-      ICONV_LIB="-liconv"
+-    fi
+-  fi
++  AC_CHECK_HEADERS([iconv.h])
++  AC_SEARCH_LIBS([iconv], [iconv])
+ ])
+ 
+ #--------------------------------------------------------------------
+diff --git a/configure.ac b/configure.ac
+index f33f922..0c684e8 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -35,7 +35,7 @@ AC_DEFINE(TKGATE_HOMEPAGE,	"https://bitbucket.org/starling13/tkgate",		[TkGate w
+ #
+ # Tcl/Tk version we will try to use (from most favored to least favored)
+ #
+-TKGATE_TCLTK_VERSIONS="8.6 8.5 8.4 8.3"
++TKGATE_TCLTK_VERSIONS="9.1 9.0 8.6 8.5 8.4 8.3"
+ 
+ #
+ # Directories to search for include files
+@@ -46,6 +46,11 @@ TKGATE_INCDIRS="/usr/X11R6/include /usr/X11/include /pkgs/include /usr/local/inc
+ # Directories to search for library files
+ #
+ TKGATE_LIBDIRS="/usr/X11R6/lib /usr/X11/lib /pkgs/lib /usr/local/lib /usr/lib /sw/lib /opt/local/lib /usr/local/lib/tcl /usr/lib64"
++AC_ARG_VAR([TCLTK_PREFIX], [Prefix of the Tcl/Tk installation to use])
++AS_IF([test -n "$TCLTK_PREFIX"], [
++  TKGATE_LIBDIRS="$TCLTK_PREFIX/lib $TKGATE_LIBDIRS"
++  TKGATE_INCDIRS="$TCLTK_PREFIX/include/tcl-tk $TCLTK_PREFIX/include $TKGATE_INCDIRS"
++])
+ 
+ #
+ # Libraries we may need if available.
+@@ -204,7 +209,7 @@ TKG_WORDSIZE
+ # Merge all path information
+ #
+ TKG_MERGE(TKGATE_IPATH, [$TCL_IPATH $TK_IPATH $X_CFLAGS $ICONV_IPATH])
+-TKG_MERGE(TKGATE_LPATH, [$TCL_LPATH $TCL_LPATH $ICONV_LPATH])
++TKG_MERGE(TKGATE_LPATH, [$TCL_LPATH $TK_LPATH $ICONV_LPATH])
+ TKG_MERGE(TKGATE_LIB, [$TCL_LIB $TK_LIB $X_PRE_LIBS -lX11 $X_EXTRA_LIBS $ICONV_LIB])
+ 
+ #############################################################################
+diff --git a/scripts/action.tcl b/scripts/action.tcl
+index 260b25a..23f25a1 100644
+--- a/scripts/action.tcl
++++ b/scripts/action.tcl
+@@ -336,7 +336,7 @@ namespace eval Action  {
+ 	}
+ 	interface {
+ 	  if {[SymbolEdit::isactive]} {
+-	    if { $SymbolEdit::emode == "port" } {
++	    if { $::SymbolEdit::emode == "port" } {
+ 	      SymbolEdit::rotatePort 1
+ 	    } else {
+ 	      SymbolEdit::rotateBits 1
+@@ -361,7 +361,7 @@ namespace eval Action  {
+ 	}
+ 	interface {
+ 	  if {[SymbolEdit::isactive]} {
+-	    if { $SymbolEdit::emode == "port" } {
++	    if { $::SymbolEdit::emode == "port" } {
+ 	      SymbolEdit::rotatePort -1
+ 	    } else {
+ 	      SymbolEdit::rotateBits -1
+@@ -484,7 +484,7 @@ namespace eval Action  {
+   # Select all gates in the current module
+   #
+   proc selectAll {} {
+-    if {$HdlEditor::isActive} {
++    if {$::HdlEditor::isActive} {
+       action SelectAll { HdlEditor::selectAll }
+     } else {
+       action SelectAll { gat_selectAll }
+@@ -528,7 +528,7 @@ namespace eval Action  {
+   # Copy selected region to cut buffer
+   #
+   proc copyToBuf {} {
+-    if {$HdlEditor::isActive} {
++    if {$::HdlEditor::isActive} {
+       HdlEditor::doCopy
+     } else {
+       action Copy { gat_copyToBuf }
+@@ -540,7 +540,7 @@ namespace eval Action  {
+   # Cut the selected objects and place them in the cut buffer
+   #
+   proc cutToBuf {} {
+-    if {$HdlEditor::isActive} {
++    if {$::HdlEditor::isActive} {
+       HdlEditor::doCut
+     } else {
+       action Cut gat_cutToBuf
+@@ -552,7 +552,7 @@ namespace eval Action  {
+   # Cut the selected objects and append them to the cut buffer
+   #
+   proc cutToBufAppend {} {
+-    if {$HdlEditor::isActive} {
++    if {$::HdlEditor::isActive} {
+       HdlEditor::startCommand -
+     }
+     action CutAppend gat_cutToBufAppend
+@@ -563,7 +563,7 @@ namespace eval Action  {
+   # Yank a copy of the cut buffer to the current module
+   #
+   proc yankFromBuf {} {
+-    if {$HdlEditor::isActive} {
++    if {$::HdlEditor::isActive} {
+       HdlEditor::doYank
+     } else {
+       action Yank gat_yankFromBuf
+diff --git a/scripts/blockops.tcl b/scripts/blockops.tcl
+index f5f3576..de9ff26 100644
+--- a/scripts/blockops.tcl
++++ b/scripts/blockops.tcl
+@@ -163,7 +163,7 @@ namespace eval BlockOp {
+ 	return
+       }
+ 
+-      append command { $BlockOp::srcModule }
++      append command { $::BlockOp::srcModule }
+       grid $w.top.t.tsrc -row 0 -column 0 -sticky e -padx 3 -pady 3
+       grid $w.top.t.esrc -row 0 -column 1 -sticky w -padx 3 -pady 3
+       bind $w.top.t.esrc <Return> $command
+@@ -182,7 +182,7 @@ namespace eval BlockOp {
+       grid $w.top.t.tdst -row 1 -column 0 -sticky e -padx 3 -pady 3
+       grid $w.top.t.edst -row 1 -column 1 -sticky ew -padx 3 -pady 3
+ 
+-      append command { $BlockOp::dstModule }
++      append command { $::BlockOp::dstModule }
+       bind $w.top.t.edst <Return> $command
+       bind $w.top.t.edst <Return> "+ destroy $w"
+     }
+@@ -272,7 +272,7 @@ namespace eval BlockOp {
+   # Respond to a change in the type by updating image and label.
+   #
+   proc seeTypeChanged {w args} {
+-    if { $BlockOp::props(type) == "netlist" } {
++    if { $::BlockOp::props(type) == "netlist" } {
+       $w.image.i configure -image [gifI type_netlist.gif]
+       $w.image.l configure -text [m db.mod.netexpl]
+     } else {
+@@ -307,8 +307,8 @@ namespace eval BlockOp {
+     pack $w.button -side left -anchor nw
+     pack $w.image -side left -anchor center -fill x -expand 1
+ 
+-    trace variable BlockOp::props(type) w "BlockOp::seeTypeChanged $w"
+-    bind $w <Destroy> "trace vdelete BlockOp::props(type) w \"BlockOp::seeTypeChanged $w\""
++    trace add variable ::BlockOp::props(type) {write} "BlockOp::seeTypeChanged $w"
++    bind $w <Destroy> "trace remove variable ::BlockOp::props(type) {write} \"BlockOp::seeTypeChanged $w\""
+     seeTypeChanged $w
+ 
+     #	-image [gifI type_Uhdl.gif] -selectimage [gifI type_hdl.gif]
+diff --git a/scripts/circuit.tcl b/scripts/circuit.tcl
+index 6a8f3e8..95e4570 100644
+--- a/scripts/circuit.tcl
++++ b/scripts/circuit.tcl
+@@ -49,7 +49,7 @@ namespace eval EditCircDB {
+     label $w.g.file_l -text [m circ.file]:
+     entry $w.g.file_e -textvariable EditCircDB::props(file) -state disabled -relief sunken
+     catch { $w.g.file_e configure  -disabledforeground black }
+-    helpon $w.g.file_e $EditCircDB::props(file)
++    helpon $w.g.file_e $::EditCircDB::props(file)
+ 
+     #
+     # File version
+@@ -66,9 +66,9 @@ namespace eval EditCircDB {
+     set didMine 0
+     foreach encoding $tkg_standardEncodings {
+       Dropbox::itemadd $w.g.encoding_e $encoding
+-      if { $encoding == $EditCircDB::props(encoding) } { set didMine 1 }
++      if { $encoding == $::EditCircDB::props(encoding) } { set didMine 1 }
+     }
+-    if { !$didMine } { Dropbox::itemadd $w.g.encoding_e $EditCircDB::props(encoding) }
++    if { !$didMine } { Dropbox::itemadd $w.g.encoding_e $::EditCircDB::props(encoding) }
+ 
+ 
+     #
+@@ -80,9 +80,9 @@ namespace eval EditCircDB {
+     foreach lang [lsort -dictionary [gat_getLocales]]  {
+       set lname [lindex $lang 0]
+       Dropbox::itemadd $w.g.lang_e $lname
+-      if { $lname == $EditCircDB::props(locale) } { set didMine 1 }
++      if { $lname == $::EditCircDB::props(locale) } { set didMine 1 }
+     }
+-    if { !$didMine } { Dropbox::itemadd $w.g.lang_e $EditCircDB::props(locale) }
++    if { !$didMine } { Dropbox::itemadd $w.g.lang_e $::EditCircDB::props(locale) }
+ 
+ 
+ 
+@@ -126,7 +126,7 @@ namespace eval EditCircDB {
+ 	-command "$w.actNam configure -state normal -foreground black"
+     entry $w.actNam -width 15 -textvariable EditCircDB::props(clockName) -bg white
+ 
+-    if { $EditCircDB::props(clockMode) == 0 } {
++    if { $::EditCircDB::props(clockMode) == 0 } {
+       $w.actNam configure -state disabled
+     }
+ 
+diff --git a/scripts/editgate.tcl b/scripts/editgate.tcl
+index 417b0f2..09bee75 100644
+--- a/scripts/editgate.tcl
++++ b/scripts/editgate.tcl
+@@ -83,7 +83,7 @@ proc trace_edgat_tech args {
+   global edgat_tech edgatdelay_w edgat_techdelay
+   gat_setGateTechDelays $edgat_tech
+ }
+-trace variable edgat_tech w trace_edgat_tech
++trace add variable edgat_tech {write} trace_edgat_tech
+ 
+ #############################################################################
+ #
+@@ -780,9 +780,9 @@ namespace eval EditGate {
+     global ecpPhi ecpDuty ecpOmega ecpW
+     variable clock_line_len
+ 
+-    trace vdelete ecpOmega w EditGate::clockPUpdate
+-    trace vdelete ecpPhi w EditGate::clockPUpdate
+-    trace vdelete ecpDuty w EditGate::clockPUpdate
++    trace remove variable ecpOmega {write} EditGate::clockPUpdate
++    trace remove variable ecpPhi {write} EditGate::clockPUpdate
++    trace remove variable ecpDuty {write} EditGate::clockPUpdate
+ 
+     if { $ecpS == $ecpl1 } {
+       set ecpE0 $x
+@@ -804,9 +804,9 @@ namespace eval EditGate {
+       set ecpOmega [expr int($ecpW*($ecpE2 - 15)/$clock_line_len) ]
+     }
+ 
+-    trace variable ecpOmega w EditGate::clockPUpdate
+-    trace variable ecpPhi w EditGate::clockPUpdate
+-    trace variable ecpDuty w EditGate::clockPUpdate
++    trace add variable ecpOmega {write} EditGate::clockPUpdate
++    trace add variable ecpPhi {write} EditGate::clockPUpdate
++    trace add variable ecpDuty {write} EditGate::clockPUpdate
+ 
+     setClockTrace $w
+   }
+@@ -1433,8 +1433,8 @@ namespace eval EditGate {
+     pack $w.state.ent -padx 5 -pady 5 -side right -anchor w
+     pack $w.state.l -side right -anchor w
+ 
+-    trace variable ::edgat_dip w "EditGate::dipValChange $w"
+-    bind $w.state <Destroy> "trace vdelete ::edgat_dip w \"EditGate::dipValChange $w\""
++    trace add variable ::edgat_dip {write} "EditGate::dipValChange $w"
++    bind $w.state <Destroy> "trace remove variable ::edgat_dip {write} \"EditGate::dipValChange $w\""
+ 
+     #
+     # Show Net Property
+@@ -1479,9 +1479,9 @@ namespace eval EditGate {
+     variable wire_size
+     variable tap_lsbMax
+ 
+-    set n [SpreadSheet::size $PortMgr::iolb_w]
++    set n [SpreadSheet::size $::PortMgr::iolb_w]
+     for { set i 0} {$i < $n} {incr i} {
+-      set row [SpreadSheet::get $PortMgr::iolb_w $i]
++      set row [SpreadSheet::get $::PortMgr::iolb_w $i]
+       set name [lindex $row 1]
+       set bits [lindex $row 3]
+       if { $name == "Z" } { set tap_size $bits }
+@@ -1619,12 +1619,12 @@ namespace eval EditGate {
+ 
+     pack $w.tap -fill both -padx 5 -pady 20
+ 
+-    trace variable ::edgat_portOpCount w "EditGate::tabTapBuild $w"
+-    trace variable ::edgat_tap w "EditGate::tabTapUpdateRange $w"
+-    trace variable ::edgatTap_lsb w "EditGate::tabTapUpdateLSB $w"
+-    bind $w <Destroy> "trace vdelete ::edgat_portOpCount w \"EditGate::tabTapBuild $w\""
+-    bind $w <Destroy> "+ trace vdelete ::edgat_tap w \"EditGate::tabTapUpdateRange $w\""
+-    bind $w <Destroy> "+ trace vdelete ::edgatTap_lsb w \"EditGate::tabTapUpdateLSB $w\""
++    trace add variable ::edgat_portOpCount {write} "EditGate::tabTapBuild $w"
++    trace add variable ::edgat_tap {write} "EditGate::tabTapUpdateRange $w"
++    trace add variable ::edgatTap_lsb {write} "EditGate::tabTapUpdateLSB $w"
++    bind $w <Destroy> "trace remove variable ::edgat_portOpCount {write} \"EditGate::tabTapBuild $w\""
++    bind $w <Destroy> "+ trace remove variable ::edgat_tap {write} \"EditGate::tabTapUpdateRange $w\""
++    bind $w <Destroy> "+ trace remove variable ::edgatTap_lsb {write} \"EditGate::tabTapUpdateLSB $w\""
+   }
+ 
+   #############################################################################
+@@ -1663,12 +1663,12 @@ namespace eval EditGate {
+     global edgat_blockFunc
+     BlockOp::new -parent .edgat
+ 
+-    if { $BlockOp::props(ok) == 1 } {
++    if { $::BlockOp::props(ok) == 1 } {
+       Dropbox::flush $w.mod.funcF.name
+       foreach m [BlockList::getallmodules -types {module part}] {
+ 	Dropbox::itemadd $w.mod.funcF.name     $m
+       }
+-      set edgat_blockFunc $BlockOp::props(name)
++      set edgat_blockFunc $::BlockOp::props(name)
+     }
+   }
+ 
+@@ -2127,15 +2127,15 @@ namespace eval EditGate {
+     okcancel $w.ok -okcommand EditGate::ok -cancelcommand EditGate::cancel
+     pack $w.ok -fill both
+ 
+-    trace variable ecpOmega w EditGate::clockPUpdate
+-    trace variable ecpPhi w EditGate::clockPUpdate
+-    trace variable ecpDuty w EditGate::clockPUpdate
++    trace add variable ecpOmega {write} EditGate::clockPUpdate
++    trace add variable ecpPhi {write} EditGate::clockPUpdate
++    trace add variable ecpDuty {write} EditGate::clockPUpdate
+ 
+     wm deiconify $w
+     dialogWait $w
+ 
+-    trace vdelete ecpOmega w EditGate::clockPUpdate
+-    trace vdelete ecpPhi w EditGate::clockPUpdate
+-    trace vdelete ecpDuty w EditGate::clockPUpdate
++    trace remove variable ecpOmega {write} EditGate::clockPUpdate
++    trace remove variable ecpPhi {write} EditGate::clockPUpdate
++    trace remove variable ecpDuty {write} EditGate::clockPUpdate
+   }
+ }
+diff --git a/scripts/file.tcl b/scripts/file.tcl
+index 060e902..828c7a9 100644
+--- a/scripts/file.tcl
++++ b/scripts/file.tcl
+@@ -41,10 +41,10 @@ namespace eval File {
+ 
+   proc openNewFile {} {
+     destroy .tkgnew
+-    if {[string index $File::newFileName 0] != "/"} {
+-      gat_new "$DirSelector::currentDir/$File::newFileName" "$File::newModuleName"
++    if {[string index $::File::newFileName 0] != "/"} {
++      gat_new "$::DirSelector::currentDir/$::File::newFileName" "$::File::newModuleName"
+     } else {
+-      gat_new "$File::newFileName" "$File::newModuleName"
++      gat_new "$::File::newFileName" "$::File::newModuleName"
+     }
+   }
+ 
+@@ -376,8 +376,8 @@ namespace eval DirSelector {
+     # In that case, use the current working directory.
+     #
+     gat_editCircProps load DirSelector::temp
+-    set DirSelector::currentDir  [file dirname "$DirSelector::temp(file)"]
+-    if {[string compare -length [string length "$tkg_gateHome"] "$DirSelector::currentDir" "$tkg_gateHome"] == 0} {
++    set DirSelector::currentDir  [file dirname "$::DirSelector::temp(file)"]
++    if {[string compare -length [string length "$tkg_gateHome"] "$::DirSelector::currentDir" "$tkg_gateHome"] == 0} {
+       set DirSelector::currentDir [pwd]
+     }
+ 
+@@ -401,5 +401,5 @@ namespace eval DirSelector {
+   }
+ }
+ 
+-trace variable tkg_currentFile w File::curFileChanged
++trace add variable tkg_currentFile {write} File::curFileChanged
+ 
+diff --git a/scripts/find.tcl b/scripts/find.tcl
+index d869f2a..1c63ece 100644
+--- a/scripts/find.tcl
++++ b/scripts/find.tcl
+@@ -48,10 +48,10 @@ namespace eval Find {
+   proc getType {} {
+     set type 0
+ 
+-    if { $Find::what(nets) } { incr type 1 }
+-    if { $Find::what(gates) } { incr type 2 }
+-    if { $Find::what(text) } { incr type 4 }
+-    if { $Find::what(ignorecase) } { incr type 256 }
++    if { $::Find::what(nets) } { incr type 1 }
++    if { $::Find::what(gates) } { incr type 2 }
++    if { $::Find::what(text) } { incr type 4 }
++    if { $::Find::what(ignorecase) } { incr type 256 }
+ 
+     return $type
+   }
+@@ -96,7 +96,7 @@ namespace eval Find {
+     set data(count) 0
+ 
+     action -Find {
+-      gat_find list -type [Find::getType] -qualifier [Find::getQual] -target $Find::target -variable Find::data
++      gat_find list -type [Find::getType] -qualifier [Find::getQual] -target $::Find::target -variable Find::data
+     }
+ 
+     set n $data(count)
+@@ -140,7 +140,7 @@ namespace eval Find {
+       set Find::goto [SpreadSheet::get $lb_w $idx]
+ 
+       action Find {
+-	gat_find goto $Find::goto
++	gat_find goto $::Find::goto
+       }
+     }
+   }
+@@ -155,7 +155,7 @@ namespace eval Find {
+       set Find::goto [SpreadSheet::get $lb_w $idx]
+ 
+       action Find {
+-	gat_find goto $Find::goto
++	gat_find goto $::Find::goto
+       }
+     }
+   }
+diff --git a/scripts/hdledit.tcl b/scripts/hdledit.tcl
+index 69dbde1..2227e75 100644
+--- a/scripts/hdledit.tcl
++++ b/scripts/hdledit.tcl
+@@ -631,7 +631,7 @@ namespace eval HdlEditor {} {
+ 
+     if {$commandName != "" } {
+ #      puts "startCommand continueAction $commandName"
+-      continueAction $commandName "gat_hdl save $active_module -cursor [$HdlEditor::text_w index insert]"
++      continueAction $commandName "gat_hdl save $active_module -cursor [$::HdlEditor::text_w index insert]"
+     }
+ 
+     if { $name == "-" } {
+@@ -639,7 +639,7 @@ namespace eval HdlEditor {} {
+     } else {
+       set commandName $name
+ #      puts "startCommand action $name"
+-      action $name { gat_hdl touch  -cursor [$HdlEditor::text_w index insert] }
++      action $name { gat_hdl touch  -cursor [$::HdlEditor::text_w index insert] }
+     }
+   }
+ 
+diff --git a/scripts/ipanel.tcl b/scripts/ipanel.tcl
+index 929c38a..e480795 100644
+--- a/scripts/ipanel.tcl
++++ b/scripts/ipanel.tcl
+@@ -156,7 +156,7 @@ namespace eval PortEntry {
+ 	  set dir [lindex $row 1]
+ 	  set bits [lindex $row 2]
+ 	  set orient [lindex $row 3]
+-	  set data [gat_validatePortName $IPanel::data(name) $data -old $old -dir $dir -bits $bits -orient $orient]
++	  set data [gat_validatePortName $::IPanel::data(name) $data -old $old -dir $dir -bits $bits -orient $orient]
+ 	}
+ 	return $data
+       }
+@@ -311,11 +311,11 @@ namespace eval IPanel {
+   proc show {} {
+     global tabframe_w tkg_currentModule
+ 
+-#    puts "IPanel::show $IPanel::data(itype)"
++#    puts "IPanel::show $::IPanel::data(itype)"
+ 
+     grid $tabframe_w.ipanel -row 0 -column 0 -sticky nsew -rowspan 2
+ 
+-    if { $IPanel::data(itype) == "symbol" } {
++    if { $::IPanel::data(itype) == "symbol" } {
+       SymbolEdit::openModule  $tkg_currentModule
+       SymbolEdit::show
+     } else {
+@@ -359,9 +359,9 @@ namespace eval IPanel {
+       set data(port:$i) [SpreadSheet::get $lbw $i]
+     }
+ 
+-#    puts "gat_interface generate $IPanel::data(name) -data IPanel::data -which int -pos keep"
++#    puts "gat_interface generate $::IPanel::data(name) -data IPanel::data -which int -pos keep"
+     action +PortListEd {
+-      gat_interface generate $IPanel::data(name) -data IPanel::data -which int -pos keep
++      gat_interface generate $::IPanel::data(name) -data IPanel::data -which int -pos keep
+     }
+   }
+ 
+@@ -472,7 +472,7 @@ namespace eval IPanel {
+ 
+     action ChangeType {
+       set IPanel::data(itype) $to_itype
+-      gat_interface changetype $IPanel::data(name) -data IPanel::data -which mod
++      gat_interface changetype $::IPanel::data(name) -data IPanel::data -which mod
+       IPanel::loadCurrent
+     }
+   }
+@@ -549,7 +549,7 @@ namespace eval IPanel {
+   #
+   proc mpropUpdate {} {
+     action ModProp {
+-      gat_editModProps save IPanel::props $IPanel::data(name)
++      gat_editModProps save IPanel::props $::IPanel::data(name)
+     }
+   }
+ 
+@@ -638,7 +638,7 @@ namespace eval IPanel {
+ 
+     helpon $w [m ho.ipanel.select]
+ 
+-    trace variable IPanel::dpyModType w IPanel::itypeChangeNotify
++    trace add variable ::IPanel::dpyModType {write} IPanel::itypeChangeNotify
+   }
+ 
+   #############################################################################
+@@ -737,7 +737,7 @@ namespace eval IGen {
+     variable moduleName
+ 
+     action GenInterf {
+-      gat_interface generate $moduleName -data IPanel::data -which $IGen::whichports -pos $IGen::portpos
++      gat_interface generate $moduleName -data IPanel::data -which $::IGen::whichports -pos $::IGen::portpos
+       IPanel::loadCurrent
+     }
+ 
+@@ -773,7 +773,7 @@ namespace eval IGen {
+ 	set moduleName [gat_getSelected module]
+       }
+       default {
+-	set moduleName $IPanel::data(name)
++	set moduleName $::IPanel::data(name)
+       }
+     }
+ 
+diff --git a/scripts/memview.tcl b/scripts/memview.tcl
+index 8ea6479..e73108b 100644
+--- a/scripts/memview.tcl
++++ b/scripts/memview.tcl
+@@ -589,7 +589,7 @@ namespace eval MemView {
+     variable mv_w
+ 
+     Simulator::cmdSend -ignoreerrors "\$memwatch $name delete"
+-    trace vdelete MemView::reqBaseAddr($name) w "MemView::changeBase $name"
++    trace remove variable ::MemView::reqBaseAddr($name) {write} "MemView::changeBase $name"
+ 
+     unset mv_w($name)
+   }
+@@ -697,7 +697,7 @@ namespace eval MemView {
+     bind $w.text <Destroy> "MemView::cleanup $name"
+     bind .scope <Destroy> "+ destroy $w"
+ 
+-    trace variable MemView::reqBaseAddr($name) w "MemView::changeBase $name"
++    trace add variable ::MemView::reqBaseAddr($name) {write} "MemView::changeBase $name"
+ 
+     Simulator::cmdSend "\$netinfo $name"
+  }
+diff --git a/scripts/misc.tcl b/scripts/misc.tcl
+index 1815295..2452ae6 100644
+--- a/scripts/misc.tcl
++++ b/scripts/misc.tcl
+@@ -743,8 +743,8 @@ proc flatradiobutton {w args} {
+     $w configure -relief flat
+   }
+ 
+-  trace variable $variable w "frb_trace $w"
+-  bind $w <Destroy> "trace vdelete $variable w \"frb_trace $w\""
++  trace add variable $variable {write} "frb_trace $w"
++  bind $w <Destroy> "trace remove variable $variable {write} \"frb_trace $w\""
+   bind $w <ButtonPress-1> "frb_seeB1press $w"
+ 
+   bind $w <Enter> "+ frb_setMouseOverBackground %W 1"
+@@ -1448,7 +1448,7 @@ proc linkVars {v1 v2 assoc} {
+   upvar \#0 $v2 _v2
+ 
+   set linkVars_assoc($v1:$v2) $assoc
+-  trace variable _v1 w "linkVars_change $v1 $v2 1"
+-  trace variable _v2 w "linkVars_change $v1 $v2 2"
++  trace add variable _v1 {write} "linkVars_change $v1 $v2 1"
++  trace add variable _v2 {write} "linkVars_change $v1 $v2 2"
+ }
+ 
+diff --git a/scripts/optionsdialog.tcl b/scripts/optionsdialog.tcl
+index 193df2e..d2e2ae4 100644
+--- a/scripts/optionsdialog.tcl
++++ b/scripts/optionsdialog.tcl
+@@ -179,8 +179,8 @@ namespace eval Color {
+ 
+     button $w -image emptyImage -bg $c -activebackground $c -command "Color::postSelector $w $vname"
+ 
+-    trace variable $vname w "Color::selectorVarChanged $w $vname"
+-    bind $w <Destroy> "trace vdelete $vname w \"Color::selectorVarChanged $w $vname\""
++    trace add variable $vname {write} "Color::selectorVarChanged $w $vname"
++    bind $w <Destroy> "trace remove variable $vname {write} \"Color::selectorVarChanged $w $vname\""
+   }
+ }
+ 
+@@ -296,8 +296,8 @@ namespace eval PathSelector {
+       $w.dirs.lb insert end $f
+     }
+ 
+-    trace variable ::$variable w "PathSelector::reload $w"
+-    bind $w <Destroy> "trace vdelete ::$variable w \"PathSelector::reload $w\""
++    trace add variable ::$variable {write} "PathSelector::reload $w"
++    bind $w <Destroy> "trace remove variable ::$variable {write} \"PathSelector::reload $w\""
+   }
+ }
+ 
+@@ -597,15 +597,15 @@ namespace eval OptionDlg {
+   }
+ 
+   proc stylegroup_init {w v} {
+-    trace variable ::opts_${v}Color w OptionDlg::editorDoColor
+-    trace variable ::opts_${v}Bold w OptionDlg::editorDoColor
+-    trace variable ::opts_${v}Italic w OptionDlg::editorDoColor
++    trace add variable ::opts_${v}Color {write} OptionDlg::editorDoColor
++    trace add variable ::opts_${v}Bold {write} OptionDlg::editorDoColor
++    trace add variable ::opts_${v}Italic {write} OptionDlg::editorDoColor
+   }
+ 
+   proc stylegroup_uninit {w v args} {
+-    trace vdelete ::opts_${v}Color w OptionDlg::editorDoColor
+-    trace vdelete ::opts_${v}Bold w OptionDlg::editorDoColor
+-    trace vdelete ::opts_${v}Italic w OptionDlg::editorDoColor
++    trace remove variable ::opts_${v}Color {write} OptionDlg::editorDoColor
++    trace remove variable ::opts_${v}Bold {write} OptionDlg::editorDoColor
++    trace remove variable ::opts_${v}Italic {write} OptionDlg::editorDoColor
+   }
+ 
+   ######################################################################
+@@ -1118,8 +1118,8 @@ namespace eval OptionDlg {
+   # is created.
+   #
+   proc fllInit {w} {
+-    trace variable ::opts_simVLibNames w "OptionDlg::fllUpdate $w"
+-    trace variable OptionDlg::libraryList w "OptionDlg::fllUpdate $w"
++    trace add variable ::opts_simVLibNames {write} "OptionDlg::fllUpdate $w"
++    trace add variable ::OptionDlg::libraryList {write} "OptionDlg::fllUpdate $w"
+   }
+ 
+   #############################################################################
+@@ -1128,8 +1128,8 @@ namespace eval OptionDlg {
+   # window is destroyed.
+   #
+   proc fllUninit {w} {
+-    trace vdelete ::opts_simVLibNames w "OptionDlg::fllUpdate $w"
+-    trace vdelete OptionDlg::libraryList w "OptionDlg::fllUpdate $w"
++    trace remove variable ::opts_simVLibNames {write} "OptionDlg::fllUpdate $w"
++    trace remove variable ::OptionDlg::libraryList {write} "OptionDlg::fllUpdate $w"
+   }
+ 
+   #############################################################################
+diff --git a/scripts/print.tcl b/scripts/print.tcl
+index fe030d8..34fa829 100644
+--- a/scripts/print.tcl
++++ b/scripts/print.tcl
+@@ -200,7 +200,7 @@ namespace eval PrinterListDlg {
+     frame $w.main.pad2
+     frame $w.main.conf
+     label $w.main.conf.pname_l -text [m print.printer]
+-    label $w.main.conf.pname_e -text $PrintDlg::shortToLong($opts_printer)
++    label $w.main.conf.pname_e -text $::PrintDlg::shortToLong($opts_printer)
+     label $w.main.conf.pcmd_l -text [m print.prcmd]
+     entry $w.main.conf.pcmd_e -textvariable PrinterListDlg::printCommandEdit -width 40 -bg white
+ 
+@@ -232,16 +232,16 @@ namespace eval PrintDlg {
+   variable selectedModules {}
+ 
+   proc init {} {
+-    trace variable ::longPrinterName w PrintDlg::mapLPNChange
+-    trace variable ::opts_printer w PrintDlg::optsPrinterChange
+-    trace variable ::opts_printPgSize w PrintDlg::updateExample
+-    trace variable ::opts_printPgOrient w PrintDlg::updateExample
++    trace add variable ::longPrinterName {write} PrintDlg::mapLPNChange
++    trace add variable ::opts_printer {write} PrintDlg::optsPrinterChange
++    trace add variable ::opts_printPgSize {write} PrintDlg::updateExample
++    trace add variable ::opts_printPgOrient {write} PrintDlg::updateExample
+   }
+   proc uninit {} {
+-    trace vdelete ::longPrinterName w PrintDlg::mapLPNChange
+-    trace vdelete ::opts_printer w PrintDlg::optsPrinterChange
+-    trace vdelete ::opts_printPgSize w PrintDlg::updateExample
+-    trace vdelete ::opts_printPgOrient w PrintDlg::updateExample
++    trace remove variable ::longPrinterName {write} PrintDlg::mapLPNChange
++    trace remove variable ::opts_printer {write} PrintDlg::optsPrinterChange
++    trace remove variable ::opts_printPgSize {write} PrintDlg::updateExample
++    trace remove variable ::opts_printPgOrient {write} PrintDlg::updateExample
+   }
+ 
+   #############################################################################
+@@ -435,15 +435,15 @@ namespace eval PrintDlg {
+   proc fpsInit {} {
+     global opts_printPgOrient opts_printPgSize
+ 
+-    trace variable opts_printPgOrient w ScopePrintDlg::updateLPPEstimate
+-    trace variable opts_printPgSize w ScopePrintDlg::updateLPPEstimate
++    trace add variable opts_printPgOrient {write} ScopePrintDlg::updateLPPEstimate
++    trace add variable opts_printPgSize {write} ScopePrintDlg::updateLPPEstimate
+   }
+ 
+   proc fpsUninit {} {
+     global opts_printPgOrient opts_printPgSize
+ 
+-    trace vdelete opts_printPgOrient w ScopePrintDlg::updateLPPEstimate
+-    trace vdelete opts_printPgSize w ScopePrintDlg::updateLPPEstimate
++    trace remove variable opts_printPgOrient {write} ScopePrintDlg::updateLPPEstimate
++    trace remove variable opts_printPgSize {write} ScopePrintDlg::updateLPPEstimate
+   }
+ 
+   #############################################################################
+@@ -599,8 +599,8 @@ namespace eval PrintDlg {
+   proc fmsInit {w} {
+     global pd_inclib
+     global pd_incunused
+-    trace variable pd_inclib w "PrintDlg::fmsUpdateList"
+-    trace variable pd_incunused w "PrintDlg::fmsUpdateList"
++    trace add variable pd_inclib {write} "PrintDlg::fmsUpdateList"
++    trace add variable pd_incunused {write} "PrintDlg::fmsUpdateList"
+   }
+ 
+   #############################################################################
+@@ -610,8 +610,8 @@ namespace eval PrintDlg {
+   proc fmsUninit {w} {
+     global pd_inclib
+     global pd_incunused
+-    trace vdelete pd_inclib w "PrintDlg::fmsUpdateList"
+-    trace vdelete pd_incunused w "PrintDlg::fmsUpdateList"
++    trace remove variable pd_inclib {write} "PrintDlg::fmsUpdateList"
++    trace remove variable pd_incunused {write} "PrintDlg::fmsUpdateList"
+   }
+ 
+   #############################################################################
+@@ -1306,7 +1306,7 @@ namespace eval ScopePrintDlg {
+     set w $ppv_w.c
+ 
+     $w delete all
+-#    $w create text 10 170 -text "[m print.estpg]: $ScopePrintDlg::pageEstimate" -tags pageCountStr -anchor sw
++#    $w create text 10 170 -text "[m print.estpg]: $::ScopePrintDlg::pageEstimate" -tags pageCountStr -anchor sw
+ 
+     set size [PrintDlg::paperSizeLookup $opts_printPgSize]
+ 
+@@ -1321,7 +1321,7 @@ namespace eval ScopePrintDlg {
+     set W [expr $W * 2.8]
+     set H [expr $H * 2.8]
+ 
+-    set N $ScopePrintDlg::pageEstimate
++    set N $::ScopePrintDlg::pageEstimate
+ 
+     if { $N > 10 } {
+       set N 7
+@@ -1347,7 +1347,7 @@ namespace eval ScopePrintDlg {
+     #
+     # Draw the dots if more than 10 pages
+     #
+-    if { $N != $ScopePrintDlg::pageEstimate } {
++    if { $N != $::ScopePrintDlg::pageEstimate } {
+       set x [expr int($x + $W)]
+       incr x 3
+       incr y -3
+diff --git a/scripts/setselector.tcl b/scripts/setselector.tcl
+index 2d302a1..b735b7b 100644
+--- a/scripts/setselector.tcl
++++ b/scripts/setselector.tcl
+@@ -59,8 +59,8 @@ namespace eval SetSelector {
+     upvar \#0 $ss_selected($w) selectedList
+ 
+ 
+-    trace variable availableList w "SetSelector::updateset $w"
+-    trace variable selectedList w "SetSelector::updateset $w"
++    trace add variable availableList {write} "SetSelector::updateset $w"
++    trace add variable selectedList {write} "SetSelector::updateset $w"
+   }
+ 
+   #############################################################################
+@@ -73,8 +73,8 @@ namespace eval SetSelector {
+     upvar \#0 $ss_available($w) availableList
+     upvar \#0 $ss_selected($w) selectedList
+ 
+-    trace vdelete availableList w "SetSelector::updateset $w"
+-    trace vdelete selectedList w "SetSelector::updateset $w"
++    trace remove variable availableList {write} "SetSelector::updateset $w"
++    trace remove variable selectedList {write} "SetSelector::updateset $w"
+   }
+ 
+   #############################################################################
+diff --git a/scripts/simulator.tcl b/scripts/simulator.tcl
+index dc6e9de..ac2b65e 100644
+--- a/scripts/simulator.tcl
++++ b/scripts/simulator.tcl
+@@ -416,7 +416,7 @@ namespace eval Simulator {
+     variable dipWindow
+ 
+     set dipWindow($g) ""
+-    catch { trace vdelete Simulator::dipValue($g) w "Simulator::dipSetIndicator $w 1" }
++    catch { trace remove variable ::Simulator::dipValue($g) {write} "Simulator::dipSetIndicator $w 1" }
+     catch { destroy $w }
+   }
+ 
+@@ -482,7 +482,7 @@ namespace eval Simulator {
+     pack $w.close -side bottom -fill both -pady 3
+     pack $w.entr $w.apply -side left -pady 5 -padx 5
+ 
+-    trace variable Simulator::dipValue($g) w "Simulator::dipSetIndicator $w 1"
++    trace add variable ::Simulator::dipValue($g) {write} "Simulator::dipSetIndicator $w 1"
+     bind $w <Destroy> "Simulator::dipDestroy $w $g"
+     bind $w.entr.e <Return> "Simulator::dipApply $w $g"
+     bind .scope <Destroy> "+ Simulator::dipDestroy $w $g"
+diff --git a/scripts/spreadsheet.tcl b/scripts/spreadsheet.tcl
+index 6cf8b0a..f01a061 100644
+--- a/scripts/spreadsheet.tcl
++++ b/scripts/spreadsheet.tcl
+@@ -263,7 +263,7 @@ namespace eval SpreadSheet {
+ 
+     destroy $w.c${r}_$c
+ 
+-    set SpreadSheet::entryValue $SpreadSheet::cell($w:$er:$c)
++    set SpreadSheet::entryValue $::SpreadSheet::cell($w:$er:$c)
+ 
+     set widget_ok 0
+     if { $parms($w:entrycommand) != ""} {
+@@ -311,9 +311,9 @@ namespace eval SpreadSheet {
+     set width [lindex $parms($w:colwidth) $c]
+ 
+     if { $parms($w:entrycommand) != ""} {
+-      set cell($w:$er:$c) [$parms($w:entrycommand) close $w $r $c $SpreadSheet::entryValue]
++      set cell($w:$er:$c) [$parms($w:entrycommand) close $w $r $c $::SpreadSheet::entryValue]
+     } else {
+-      set cell($w:$er:$c) $SpreadSheet::entryValue
++      set cell($w:$er:$c) $::SpreadSheet::entryValue
+     }
+     $parms($w:entrycommand) closenotify $w
+ 
+@@ -341,7 +341,7 @@ namespace eval SpreadSheet {
+     #
+     catch {
+       label $w.c${r}_$c  -bd 1 -relief raised -width $width \
+-	  -bg $parms($w:entrycolor) -anchor w -text $SpreadSheet::cell($w:$er:$c)
++	  -bg $parms($w:entrycolor) -anchor w -text $::SpreadSheet::cell($w:$er:$c)
+       grid $w.c${r}_$c -row $r -column $c -ipadx 1 -ipady 1 -sticky ew
+       setBindings $w $r $c
+     }
+diff --git a/scripts/status.tcl b/scripts/status.tcl
+index 2d24dcc..de3b260 100644
+--- a/scripts/status.tcl
++++ b/scripts/status.tcl
+@@ -148,11 +148,11 @@ proc makeStatus {w} {
+ 
+   updateStatus
+ 
+-  trace variable tkg_displayFile w updateStatus
+-  trace variable tkg_currentModule w updateStatus
+-  trace variable tkg_modifiedFlag w updateStatus
+-  trace variable tkg_statusMessage w updateStatus
+-  trace variable simOn w "updateSimTimeWin $w"
++  trace add variable tkg_displayFile {write} updateStatus
++  trace add variable tkg_currentModule {write} updateStatus
++  trace add variable tkg_modifiedFlag {write} updateStatus
++  trace add variable tkg_statusMessage {write} updateStatus
++  trace add variable simOn {write} "updateSimTimeWin $w"
+ 
+   helpon $w.msg [m ho.status.msg]
+   helpon $w.block [m ho.status.block]
+diff --git a/scripts/symboledit.tcl b/scripts/symboledit.tcl
+index 513179d..ca27da4 100644
+--- a/scripts/symboledit.tcl
++++ b/scripts/symboledit.tcl
+@@ -197,7 +197,7 @@ namespace eval SymbolEdit {
+     if { ![isactive] } return
+ 
+ #    puts SymbolEdit::hide
+-    SpreadSheet::configure $IPanel::portlist_w -dograb 1 -selectmode multiple -dragcommand ""
++    SpreadSheet::configure $::IPanel::portlist_w -dograb 1 -selectmode multiple -dragcommand ""
+ 
+     pane forget $tabframe_w.smg
+     pack $tabframe_w.smg.maing -fill both -expand 1
+@@ -214,7 +214,7 @@ namespace eval SymbolEdit {
+     if { [isactive] } return
+ 
+ #    puts SymbolEdit::show
+-    SpreadSheet::configure $IPanel::portlist_w -dograb 0 -selectmode single -dragcommand SymbolEdit::seeDrag
++    SpreadSheet::configure $::IPanel::portlist_w -dograb 0 -selectmode single -dragcommand SymbolEdit::seeDrag
+ 
+     #
+     # The "after 0" causes pop up of the symbol editor to be delayed.  For some reason
+diff --git a/scripts/tabbox.tcl b/scripts/tabbox.tcl
+index 6ddc3e7..f0c9915 100644
+--- a/scripts/tabbox.tcl
++++ b/scripts/tabbox.tcl
+@@ -239,7 +239,7 @@ namespace eval TabBox {
+       $w create window $x $y -anchor nw -window $pw -tags tabWin
+       set cur_w($w) $pw
+     }
+-    $pw configure -width $width  -height $height
++    $pw configure -width [expr {max(1, $width)}] -height [expr {max(1, $height)}]
+     raise $w.hider
+  }
+ 
+diff --git a/scripts/toolbar.tcl b/scripts/toolbar.tcl
+index 4b6abaf..5d62320 100644
+--- a/scripts/toolbar.tcl
++++ b/scripts/toolbar.tcl
+@@ -850,7 +850,7 @@ namespace eval ToolBar {
+     variable currentMode
+     variable enabledTools
+ 
+-    if { $m == "EditInterfaces" && [info exists IPanel::data(itype)] &&  $IPanel::data(itype) == "symbol" } {
++    if { $m == "EditInterfaces" && [info exists IPanel::data(itype)] &&  $::IPanel::data(itype) == "symbol" } {
+       set m EditInterfaces.sym
+     }
+ 
+@@ -867,9 +867,9 @@ namespace eval ToolBar {
+     # Show tool groups that are in the new set but not in the current set
+     #
+     set newMode $m
+-    foreach item $ToolBar::modeTools($ToolBar::newMode) {
+-      if {[lsearch $ToolBar::modeTools($ToolBar::currentMode) $item] < 0 \
+-	      && [lsearch $ToolBar::enabledTools $item] >= 0 } {
++    foreach item $::ToolBar::modeTools($::ToolBar::newMode) {
++      if {[lsearch $::ToolBar::modeTools($::ToolBar::currentMode) $item] < 0 \
++	      && [lsearch $::ToolBar::enabledTools $item] >= 0 } {
+ 	ToolBar::show $item
+       }
+     }
+@@ -976,7 +976,7 @@ namespace eval ToolBar {
+     pack .tbar.top.pad -padx 3 -side left
+     pack .tbar.bottom.pad -padx 3 -side left
+ 
+-    trace variable rot w ToolBar::updateRotation
++    trace add variable rot {write} ToolBar::updateRotation
+   }
+ 
+   #############################################################################
+@@ -1031,8 +1031,8 @@ namespace eval ToolBar {
+     }
+ }
+ 
+-trace variable mode w ToolBar::modeChanged
+-trace variable ::simulatorState w ToolBar::simStateChange
++trace add variable mode {write} ToolBar::modeChanged
++trace add variable ::simulatorState {write} ToolBar::simStateChange
+ 
+ 
+ 
+diff --git a/scripts/vpd.tcl b/scripts/vpd.tcl
+index 227b60b..514dec2 100644
+--- a/scripts/vpd.tcl
++++ b/scripts/vpd.tcl
+@@ -147,7 +147,7 @@ namespace eval VPD {
+     global simOn
+ 
+     if { !$simOn } {
+-      trace vdelete ::simOn w "VPD::execShutdown $w"
++      trace remove variable ::simOn {write} "VPD::execShutdown $w"
+       eval $shutdown_cmd($w)
+       catch { destroy $w }
+     }
+@@ -163,8 +163,8 @@ namespace eval VPD {
+     variable insignalVariable
+ 
+     if { !$simOn } {
+-      trace vdelete $var w "VPD::dataOut $chan $var"
+-      trace vdelete ::simOn w "VPD::closeChannel $chan $var"
++      trace remove variable $var {write} "VPD::dataOut $chan $var"
++      trace remove variable ::simOn {write} "VPD::closeChannel $chan $var"
+ 
+       catch { array unset insignalCommand }
+       catch { array unset insignalVariable }
+@@ -195,8 +195,8 @@ namespace eval VPD {
+   proc signal {chan var args} {
+     variable outSignals
+ 
+-    trace variable $var w "VPD::dataOut $chan $var"
+-    trace variable ::simOn w "VPD::closeChannel $chan $var"
++    trace add variable $var {write} "VPD::dataOut $chan $var"
++    trace add variable ::simOn {write} "VPD::closeChannel $chan $var"
+   }
+ 
+   #############################################################################
+@@ -206,8 +206,8 @@ namespace eval VPD {
+   proc outsignal {chan var args} {
+     variable outSignals
+ 
+-    trace variable $var w "VPD::dataOut $chan $var"
+-    trace variable ::simOn w "VPD::closeChannel $chan $var"
++    trace add variable $var {write} "VPD::dataOut $chan $var"
++    trace add variable ::simOn {write} "VPD::closeChannel $chan $var"
+   }
+ 
+   #############################################################################
+@@ -255,7 +255,7 @@ namespace eval VPD {
+     wm geometry $w [offsetgeometry . [expr 50 * ( $i + 1 )] [expr 50 * ( $i + 1 )]]
+ 
+     set shutdown_cmd($w) $shutdowncommand
+-    trace variable ::simOn w "VPD::execShutdown $w"
++    trace add variable ::simOn {write} "VPD::execShutdown $w"
+ 
+     return $w
+   }
+diff --git a/scripts/wizard.tcl b/scripts/wizard.tcl
+index 5674a47..09e0096 100644
+--- a/scripts/wizard.tcl
++++ b/scripts/wizard.tcl
+@@ -125,7 +125,7 @@ namespace eval Wizard {
+ 
+     button $w.bb.back   -text "<Back" -command "Wizard::back $w"
+     button $w.bb.next   -text "Next>" -command "Wizard::next $w"
+-    button $w.bb.cancel -text "Cancel" -command "$Wizard::props($w:finish) $w 0"
++    button $w.bb.cancel -text "Cancel" -command "$::Wizard::props($w:finish) $w 0"
+     pack $w.bb.cancel $w.bb.next $w.bb.back -side right -anchor e -padx 5 -pady 5
+ 
+     bind $w.bb.back <Return> "Wizard::back $w"
+diff --git a/src/common/list.c b/src/common/list.c
+index bc4c2a7..5c53533 100644
+--- a/src/common/list.c
++++ b/src/common/list.c
+@@ -16,7 +16,7 @@
+     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+ ****************************************************************************/
+ #include <stdlib.h>
+-#include <malloc.h>
++#include <stdlib.h>
+ #include "misc.h"
+ #include "list.h"
+ 
+diff --git a/src/tkgate/hyperlink.c b/src/tkgate/hyperlink.c
+index 60a91d8..2b907e2 100644
+--- a/src/tkgate/hyperlink.c
++++ b/src/tkgate/hyperlink.c
+@@ -363,7 +363,7 @@ int Hyperlink_confirmAt(int x,int y)
+     setPendingLink(0,0);
+     return 0;
+   } else {
+-    Tk_DoWhenIdle(Hyperlink_activatePending, 0);
++    Tcl_DoWhenIdle(Hyperlink_activatePending, 0);
+     return 1;
+   }
+ }
+diff --git a/src/tkgate/scope.c b/src/tkgate/scope.c
+index ed808b3..206cf76 100644
+--- a/src/tkgate/scope.c
++++ b/src/tkgate/scope.c
+@@ -93,7 +93,7 @@ void ReqScopeRedisplay()
+ 
+   if (!TkGate.idle_ev.pending) {
+     TkGate.idle_ev.pending = 1;
+-    Tk_DoWhenIdle(idleGateWin,0);
++    Tcl_DoWhenIdle(idleGateWin,0);
+   }
+ }
+ 
+@@ -108,7 +108,7 @@ void ReqScopeTraceRedisplay(void)
+ 
+   if (!TkGate.idle_ev.pending) {
+     TkGate.idle_ev.pending = 1;
+-    Tk_DoWhenIdle(idleGateWin,0);
++    Tcl_DoWhenIdle(idleGateWin,0);
+   }
+ }
+ 
+diff --git a/src/tkgate/scopewin.c b/src/tkgate/scopewin.c
+index f114269..36ba013 100644
+--- a/src/tkgate/scopewin.c
++++ b/src/tkgate/scopewin.c
+@@ -37,19 +37,19 @@ extern GScope *Scope;
+ #if !TKGATE_BROKENCONFIGWIDGET
+ static Tk_ConfigSpec configSpecs[] = {
+   {TK_CONFIG_COLOR, "-background", "background", "Background",
+-   "white", Tk_Offset(GScope,bgColor), 0, 0},
++   "white", offsetof(GScope,bgColor), 0, 0},
+   {TK_CONFIG_SYNONYM, "-bg", "background", 0, 0, 0, 0, 0},
+   {TK_CONFIG_SYNONYM, "-fg", "foreground", 0, 0, 0, 0, 0},
+   {TK_CONFIG_COLOR, "-foreground", "foreground", "Foreground",
+-     "black", Tk_Offset(GScope,fgColor), 0, 0},
++     "black", offsetof(GScope,fgColor), 0, 0},
+   {TK_CONFIG_INT, "-height", "height", "Height",
+-     STR(TKG_GATEWIN_HEIGHT), Tk_Offset(GScope,Height), 0, 0},
++     STR(TKG_GATEWIN_HEIGHT), offsetof(GScope,Height), 0, 0},
+   {TK_CONFIG_INT, "-width", "width", "Width",
+-     STR(TKG_GATEWIN_WIDTH), Tk_Offset(GScope,Width), 0, 0},
++     STR(TKG_GATEWIN_WIDTH), offsetof(GScope,Width), 0, 0},
+   {TK_CONFIG_STRING, "-xscrollcommand", "xscrollcommand",  "Xscrollcommand",
+-     "", Tk_Offset(GScope,xscroll), 0, 0},
++     "", offsetof(GScope,xscroll), 0, 0},
+   {TK_CONFIG_STRING, "-yscrollcommand", "yscrollcommand",  "Yscrollcommand",
+-     "", Tk_Offset(GScope,yscroll), 0, 0},
++     "", offsetof(GScope,yscroll), 0, 0},
+   {TK_CONFIG_END, 0, 0, 0, 0, 0, 0, 0}
+ };
+ #endif
+diff --git a/src/tkgate/simulate.c b/src/tkgate/simulate.c
+index 0ad075e..3ea4563 100644
+--- a/src/tkgate/simulate.c
++++ b/src/tkgate/simulate.c
+@@ -1617,7 +1617,7 @@ int SimInterface_command(SimInterface *si,const char *C)
+     Scope_stepTo(t);
+     DoTcl("set ::simulatorState readystop");
+   } else if (sscanf(C," post %[^\n]",buf) == 1) {		/* Post a VPD */
+-    int numArgs;
++    Tcl_Size numArgs;
+     const char **args;
+ 
+     if (Tcl_SplitList(TkGate.tcl, buf, &numArgs, &args) == TCL_OK) {
+diff --git a/src/tkgate/tclfuncs.c b/src/tkgate/tclfuncs.c
+index 410a282..d40db9a 100644
+--- a/src/tkgate/tclfuncs.c
++++ b/src/tkgate/tclfuncs.c
+@@ -1367,7 +1367,7 @@ static int gat_editCircProps(ClientData _d,Tcl_Interp *tcl,int argc,const char *
+     Tcl_SetVar2(tcl,aname,"initUnits",Timescale_codeToUnits(c->c_startupUnits),TCL_GLOBAL_ONLY);
+   } else if (strcmp(argv[1],"save") == 0) {
+     const char *r;
+-    int numScripts;
++    Tcl_Size numScripts;
+     const char **scriptList;
+     int n;
+     Locale *locale;
+diff --git a/src/tkgate/tkgate.h b/src/tkgate/tkgate.h
+index d00ef7b..dbb4220 100644
+--- a/src/tkgate/tkgate.h
++++ b/src/tkgate/tkgate.h
+@@ -94,8 +94,13 @@
+ #include "circuit.h"
+ #include "primitives.h"
+ #include "gate_painter.h"
++#include <stddef.h>
+ 
+-#if TCL_MAJOR_VERSION != 8
++#if TCL_MAJOR_VERSION < 9
++typedef int Tcl_Size;
++#endif
++
++#if TCL_MAJOR_VERSION != 8 && TCL_MAJOR_VERSION != 9
+ #error This program has not been tested with versions of tcl/tk other than 8.*
+ #endif
+ 
+@@ -104,7 +109,7 @@
+  * now assumes 'const char*' is always used so if we are using an earlier version of
+  * tcl/tk we need to cast them back to 'char*' to prevent errors/warnings.
+  */
+-#if TCL_MINOR_VERSION <= 3
++#if TCL_MAJOR_VERSION == 8 && TCL_MINOR_VERSION <= 3
+ typedef int New_Tcl_CmdProc(ClientData d,Tcl_Interp *tcl,int argc,const char *argv[]);
+ #define Tcl_CreateCommand(t,c,f,d,x) Tcl_CreateCommand(t,c,(Tcl_CmdProc*)(f),d,x)
+ #define Tk_ConfigureWidget(t, w, cs, argc, argv, gw, flags) Tk_ConfigureWidget(t, w, cs, argc, (char**)(argv), gw, flags)
+@@ -116,6 +121,29 @@ typedef int New_Tcl_CmdProc(ClientData d,Tcl_Interp *tcl,int argc,const char *ar
+ typedef Tcl_CmdProc New_Tcl_CmdProc;
+ #endif
+ 
++#if TCL_MAJOR_VERSION >= 9
++/* Tk 9 takes Tcl objects, while TkGate's widget commands use string argv. */
++static inline int
++Tkg_ConfigureWidget(Tcl_Interp *interp, Tk_Window window,
++                    const Tk_ConfigSpec *specs, int argc, const char **argv,
++                    void *record, int flags)
++{
++  Tcl_Obj **objv = (Tcl_Obj **)Tcl_Alloc(sizeof(Tcl_Obj *) * (argc ? argc : 1));
++  int result;
++  for (int i = 0; i < argc; ++i) {
++    objv[i] = Tcl_NewStringObj(argv[i], -1);
++    Tcl_IncrRefCount(objv[i]);
++  }
++  result = Tk_ConfigureWidget(interp, window, specs, argc, objv, record, flags);
++  for (int i = 0; i < argc; ++i)
++    Tcl_DecrRefCount(objv[i]);
++  Tcl_Free(objv);
++  return result;
++}
++#define Tk_ConfigureWidget Tkg_ConfigureWidget
++#endif
++
++
+ /*
+  * Coordinate conversion macros.  The 'ctow' macros convert from circuit
+  * to window coordinates while the 'wtoc' mactos convert from window
+diff --git a/src/tkgate/tkgatewin.c b/src/tkgate/tkgatewin.c
+index a67e491..909c26c 100644
+--- a/src/tkgate/tkgatewin.c
++++ b/src/tkgate/tkgatewin.c
+@@ -51,15 +51,15 @@ TkGateParams TkGate;
+ static int did_doubleclick = 0;	/* Did we just do a double click */
+ 
+ static Tk_ConfigSpec configSpecs[] = {
+-  {TK_CONFIG_COLOR, "-background", "background", "Background",     		"white", Tk_Offset(TkgGateWin,bgColor), 0, 0},
++  {TK_CONFIG_COLOR, "-background", "background", "Background",     		"white", offsetof(TkgGateWin,bgColor), 0, 0},
+   {TK_CONFIG_SYNONYM,"-bg", "background", 0, 0, 0, 0, 0},
+   {TK_CONFIG_SYNONYM,"-fg", "foreground", 0, 0, 0, 0, 0},
+-  {TK_CONFIG_COLOR, "-foreground", "foreground", "Foreground",     		"black", Tk_Offset(TkgGateWin,fgColor), 0, 0},
+-  {TK_CONFIG_INT,    "-height", "height", "Height",		     		STR(TKG_GATEWIN_HEIGHT), Tk_Offset(TkgGateWin,height), 0, 0},
+-  {TK_CONFIG_INT,    "-width", "width", "Width",		     		STR(TKG_GATEWIN_WIDTH), Tk_Offset(TkgGateWin,width), 0, 0},
+-  {TK_CONFIG_STRING, "-xscrollcommand", "xscrollcommand",  "Xscrollcommand",    "", Tk_Offset(TkgGateWin,xscroll), 0, 0},
+-  {TK_CONFIG_STRING, "-yscrollcommand", "yscrollcommand",  "Yscrollcommand",	"", Tk_Offset(TkgGateWin,yscroll), 0, 0},
+-  {TK_CONFIG_STRING, "-takefocus", "takefocus",  "Takefocus", 			"", Tk_Offset(TkgGateWin,takefocus), 0, 0},
++  {TK_CONFIG_COLOR, "-foreground", "foreground", "Foreground",     		"black", offsetof(TkgGateWin,fgColor), 0, 0},
++  {TK_CONFIG_INT,    "-height", "height", "Height",		     		STR(TKG_GATEWIN_HEIGHT), offsetof(TkgGateWin,height), 0, 0},
++  {TK_CONFIG_INT,    "-width", "width", "Width",		     		STR(TKG_GATEWIN_WIDTH), offsetof(TkgGateWin,width), 0, 0},
++  {TK_CONFIG_STRING, "-xscrollcommand", "xscrollcommand",  "Xscrollcommand",    "", offsetof(TkgGateWin,xscroll), 0, 0},
++  {TK_CONFIG_STRING, "-yscrollcommand", "yscrollcommand",  "Yscrollcommand",	"", offsetof(TkgGateWin,yscroll), 0, 0},
++  {TK_CONFIG_STRING, "-takefocus", "takefocus",  "Takefocus", 			"", offsetof(TkgGateWin,takefocus), 0, 0},
+   {TK_CONFIG_END, 0, 0, 0, 0, 0, 0, 0}
+ };
+ int numConfigSpecs = sizeof(configSpecs)/sizeof(configSpecs[0]);
+@@ -625,7 +625,7 @@ void FlagRedraw()
+ 
+   if (!TkGate.idle_ev.pending) {
+     TkGate.idle_ev.pending = 1;
+-    Tk_DoWhenIdle(idleGateWin,0);
++    Tcl_DoWhenIdle(idleGateWin,0);
+   }
+ }
+ 
+@@ -646,7 +646,7 @@ void FlagScrolling(void)
+ 
+   if (!TkGate.idle_ev.pending) {
+     TkGate.idle_ev.pending = 1;
+-    Tk_DoWhenIdle(idleGateWin,0);
++    Tcl_DoWhenIdle(idleGateWin,0);
+   }
+ }
+ 
+diff --git a/src/verga/value.c b/src/verga/value.c
+index 0d5f262..22f3f98 100644
+--- a/src/verga/value.c
++++ b/src/verga/value.c
+@@ -1026,7 +1026,7 @@ static int Value_getstr_int(Value *S,char *str)
+     } else {
+       int wc = SSNUMWORDS(S->nbits);
+ 
+-      S->one[wc-1] &= LMASK(Value_nbits(S));
++      S->one[wc-1] &= LMASK(SSHIGHBIT(Value_nbits(S)) + 1);
+       multint_getstr(S->one,wc,str,1024);
+     }
+   } else
